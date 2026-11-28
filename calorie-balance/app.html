@@ -1,0 +1,954 @@
+<title>Calorie Balance</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: one column on phones; on wide screens the day's log sits left and the live readout right. */
+:root {
+  --bg: #F2F4F8;
+  --surface: #FFFFFF;
+  --surface-2: #E8ECF3;
+  --ink: #121826;
+  --muted: #586273;
+  --line: #D5DBE5;
+  --accent: #2747D9;
+  --accent-ink: #FFFFFF;
+  --good: #12804B;
+  --warn: #B45309;
+  --c-bmr: #9AA8C4;
+  --c-living: #6C83B4;
+  --c-steps: #2747D9;
+  --c-cardio: #0B9483;
+  --c-weights: #7A4BD6;
+  --c-tef: #C2932A;
+  --c-adj: #8B93A3;
+  --f-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --f-body: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --r: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0C1019; --surface: #151B27; --surface-2: #1E2636; --ink: #E7EBF2; --muted: #9AA3B4; --line: #2A3447;
+    --accent: #8196FF; --accent-ink: #0C1019; --good: #43C987; --warn: #F2A34B;
+    --c-bmr: #4D5B78; --c-living: #6680B5; --c-steps: #8196FF; --c-cardio: #2DC4AF; --c-weights: #A887F2; --c-tef: #D8AE4A; --c-adj: #6B7386;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0C1019; --surface: #151B27; --surface-2: #1E2636; --ink: #E7EBF2; --muted: #9AA3B4; --line: #2A3447;
+  --accent: #8196FF; --accent-ink: #0C1019; --good: #43C987; --warn: #F2A34B;
+  --c-bmr: #4D5B78; --c-living: #6680B5; --c-steps: #8196FF; --c-cardio: #2DC4AF; --c-weights: #A887F2; --c-tef: #D8AE4A; --c-adj: #6B7386;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--f-body); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 48px;
+}
+.app { max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 1.12rem; font-weight: 700; }
+p { margin: 0; }
+.num, .tab { font-variant-numeric: tabular-nums; }
+.label {
+  font-family: var(--f-mono); font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+}
+.hint { color: var(--muted); font-size: 0.88rem; }
+
+/* Header */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.brand { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.sync { font-size: 0.8rem; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+.sync::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+.sync[data-state="ok"]::before { background: var(--good); }
+.sync[data-state="busy"]::before { background: var(--accent); }
+.sync[data-state="warn"]::before { background: var(--warn); }
+
+/* Buttons and inputs */
+button { font: inherit; color: inherit; cursor: pointer; }
+.btn {
+  border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 8px 14px; font-weight: 500;
+}
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn.small { padding: 6px 10px; font-size: 0.88rem; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input, select {
+  font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+  padding: 9px 11px; width: 100%; min-width: 0;
+}
+input:focus, select:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+input[type="number"] { font-variant-numeric: tabular-nums; }
+input::placeholder { color: color-mix(in srgb, var(--muted) 70%, transparent); }
+.field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.field > span:first-child { font-size: 0.85rem; font-weight: 500; }
+.field small { color: var(--muted); font-weight: 400; }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.seg { position: relative; display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface); }
+.seg input { position: absolute; opacity: 0; pointer-events: none; width: 1px; }
+.seg label { padding: 8px 14px; cursor: pointer; font-size: 0.9rem; border-right: 1px solid var(--line); }
+.seg label:last-of-type { border-right: 0; }
+.seg input:checked + label { background: var(--accent); color: var(--accent-ink); }
+.seg input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: -2px; }
+.check { display: flex; gap: 8px; align-items: center; font-size: 0.88rem; cursor: pointer; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+
+/* Cards */
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 20px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.card-head { display: flex; flex-direction: column; gap: 4px; }
+.row-between { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+/* Date bar */
+.datebar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.datebar .day { display: flex; flex-direction: column; flex: 1; min-width: 180px; }
+.datebar .day strong { font-family: var(--f-display); font-size: 1.2rem; font-weight: 700; }
+.datebar input[type="date"] { width: auto; align-self: flex-start; padding: 4px 8px; font-size: 0.82rem; color: var(--muted); }
+.icon-btn { width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); font-size: 1.1rem; line-height: 1; }
+
+/* Summary */
+.summary { gap: 18px; }
+.figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.fig { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fig .num { font-family: var(--f-display); font-size: clamp(1.7rem, 5vw, 2.6rem); font-weight: 700; letter-spacing: -0.02em; line-height: 1.05; }
+.fig .unit { font-size: 0.8rem; color: var(--muted); }
+.fig.good .num { color: var(--good); }
+.fig.warn .num { color: var(--warn); }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; background: var(--surface-2); color: var(--muted); }
+.chip.example { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
+.bars { display: flex; flex-direction: column; gap: 8px; }
+.barrow { display: grid; grid-template-columns: 64px 1fr 70px; gap: 10px; align-items: center; font-size: 0.85rem; }
+.barrow .track { height: 10px; background: var(--surface-2); border-radius: 6px; overflow: hidden; }
+.barrow .fill { height: 100%; border-radius: 6px; transition: width .3s ease; }
+.barrow .v { text-align: right; font-variant-numeric: tabular-nums; }
+.target { font-size: 0.92rem; }
+.target strong { font-variant-numeric: tabular-nums; }
+.note-warn { color: var(--warn); font-size: 0.85rem; }
+
+/* Columns */
+.cols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+@media (max-width: 820px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 480px) {
+  .figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .figs .fig:first-child { grid-column: 1 / -1; }
+  .card { padding: 16px; }
+}
+
+/* Log */
+.block { display: flex; flex-direction: column; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+.block-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.block-head h3 { font-size: 1rem; font-weight: 700; }
+.kcal-pill { font-family: var(--f-mono); font-size: 0.78rem; color: var(--muted); }
+.sessions { display: flex; flex-direction: column; gap: 10px; }
+.session { border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; background: color-mix(in srgb, var(--surface-2) 45%, var(--surface)); }
+.session-top { display: flex; gap: 8px; align-items: center; }
+.session-top select { flex: 1; font-weight: 500; }
+.session .fields { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+.session-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.session-kcal { font-family: var(--f-display); font-weight: 700; font-variant-numeric: tabular-nums; }
+.remove { width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font-size: 1.1rem; line-height: 1; flex: none; }
+.remove:hover { color: var(--ink); border-color: var(--muted); }
+.empty-sessions { color: var(--muted); font-size: 0.88rem; }
+
+/* Breakdown */
+.stack { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: var(--surface-2); }
+.stack span { height: 100%; transition: width .3s ease; }
+.legend { display: flex; flex-direction: column; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.legend li { display: grid; grid-template-columns: 12px 1fr auto; gap: 10px; align-items: center; font-size: 0.9rem; }
+.legend .sw { width: 12px; height: 12px; border-radius: 3px; }
+.legend .v { font-variant-numeric: tabular-nums; font-weight: 500; }
+.legend .sub { color: var(--muted); font-size: 0.8rem; }
+.legend li.total { border-top: 1px solid var(--line); padding-top: 8px; font-weight: 600; }
+
+/* Week chart */
+.chart-wrap { overflow-x: auto; }
+.chart { width: 100%; height: auto; display: block; }
+.chart text { font-family: var(--f-body); font-size: 11px; fill: var(--muted); }
+.chart .val { fill: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.chart .zero { stroke: var(--line); stroke-width: 1; }
+.chart .b-good { fill: var(--good); }
+.chart .b-warn { fill: var(--warn); }
+.chart .b-none { fill: var(--line); }
+.chart .sel { fill: var(--surface-2); }
+.chart .day-sel { fill: var(--ink); font-weight: 600; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; }
+.stat { display: flex; flex-direction: column; gap: 2px; }
+.stat strong { font-family: var(--f-display); font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+
+/* Method */
+.calib { display: flex; flex-direction: column; gap: 6px; }
+.meter-line { height: 8px; background: var(--surface-2); border-radius: 4px; overflow: hidden; }
+.meter-line span { display: block; height: 100%; background: var(--accent); border-radius: 4px; transition: width .3s; }
+details { border-top: 1px solid var(--line); padding-top: 12px; }
+summary { cursor: pointer; font-weight: 600; }
+details ul { margin: 10px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; color: var(--muted); font-size: 0.88rem; }
+details b { color: var(--ink); font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <h1>Calorie Balance</h1>
+      <span id="sync" class="sync" data-state="busy">Loading</span>
+    </div>
+    <button id="profileToggle" class="btn small" type="button">Your details</button>
+  </header>
+
+  <section id="profileCard" class="card" aria-labelledby="profileTitle">
+    <div class="card-head">
+      <h2 id="profileTitle">Your details</h2>
+      <p class="hint">Every calculation uses these. Update your weight whenever it changes, or log it on a day below.</p>
+    </div>
+    <div class="fields">
+      <div class="field">
+        <span>Sex</span>
+        <div class="seg" role="radiogroup" aria-label="Sex">
+          <input type="radio" name="sex" id="p-sex-male" value="male"><label for="p-sex-male">Male</label>
+          <input type="radio" name="sex" id="p-sex-female" value="female"><label for="p-sex-female">Female</label>
+        </div>
+      </div>
+      <label class="field"><span>Age <small>years</small></span><input id="p-age" type="number" inputmode="numeric" min="14" max="100" placeholder="30"></label>
+      <label class="field"><span>Height <small>cm</small></span><input id="p-height" type="number" inputmode="decimal" step="any" placeholder="178"></label>
+      <label class="field"><span>Weight now <small>kg</small></span><input id="p-weight" type="number" inputmode="decimal" step="any" placeholder="80"></label>
+      <label class="field"><span>Body fat <small>% · optional</small></span><input id="p-bf" type="number" inputmode="decimal" step="any" placeholder="—"></label>
+      <label class="field"><span>Workouts this week</span><input id="p-workouts" type="number" inputmode="numeric" min="0" max="21" placeholder="3"></label>
+      <label class="field"><span>Goal</span>
+        <select id="p-goal">
+          <option value="0">Maintain weight</option>
+          <option value="0.25">Lose 0.25 kg / week</option>
+          <option value="0.5">Lose 0.5 kg / week</option>
+          <option value="0.75">Lose 0.75 kg / week</option>
+          <option value="1">Lose 1 kg / week</option>
+          <option value="-0.25">Gain 0.25 kg / week</option>
+        </select>
+      </label>
+      <label class="field"><span>Speed unit</span>
+        <select id="p-unit">
+          <option value="kmh">km/h</option>
+          <option value="mph">mph</option>
+        </select>
+      </label>
+    </div>
+    <div class="row-between">
+      <p id="profileMsg" class="hint"></p>
+      <button id="profileDone" class="btn primary" type="button">Done</button>
+    </div>
+  </section>
+
+  <nav class="datebar" aria-label="Choose day">
+    <button id="prevDay" class="icon-btn" type="button" aria-label="Previous day">‹</button>
+    <div class="day">
+      <strong id="dateLabel">Today</strong>
+      <input id="date" type="date" aria-label="Date">
+    </div>
+    <button id="nextDay" class="icon-btn" type="button" aria-label="Next day">›</button>
+    <button id="todayBtn" class="btn small" type="button">Today</button>
+  </nav>
+
+  <section class="card summary" aria-live="polite">
+    <div class="row-between">
+      <h2 id="sumTitle">Today</h2>
+      <span id="exampleChip" class="chip example" hidden>Example numbers · add your details</span>
+    </div>
+    <div class="figs">
+      <div class="fig">
+        <span class="label">Maintenance</span>
+        <span id="mMaint" class="num">—</span>
+        <span class="unit">kcal to break even</span>
+      </div>
+      <div class="fig">
+        <span class="label">Eaten</span>
+        <span id="mEaten" class="num">—</span>
+        <span class="unit">kcal</span>
+      </div>
+      <div id="defFig" class="fig">
+        <span id="mDefLabel" class="label">Deficit</span>
+        <span id="mDef" class="num">—</span>
+        <span id="mDefUnit" class="unit">kcal</span>
+      </div>
+    </div>
+    <div class="bars">
+      <div class="barrow"><span>Burned</span><div class="track"><div id="barBurn" class="fill" style="background: var(--accent); width: 0"></div></div><span id="vBurn" class="v">—</span></div>
+      <div class="barrow"><span>Eaten</span><div class="track"><div id="barEat" class="fill" style="background: var(--c-tef); width: 0"></div></div><span id="vEat" class="v">—</span></div>
+    </div>
+    <p id="targetLine" class="target"></p>
+  </section>
+
+  <div class="cols">
+    <section class="card" aria-labelledby="logTitle">
+      <div class="card-head">
+        <h2 id="logTitle">Day log</h2>
+        <p class="hint">Numbers update as you type and save automatically.</p>
+      </div>
+      <div class="fields">
+        <label class="field"><span>Calories eaten <small>kcal</small></span><input id="f-intake" type="number" inputmode="numeric" min="0" placeholder="2100"></label>
+        <label class="field"><span>Steps</span><input id="f-steps" type="number" inputmode="numeric" min="0" placeholder="9000"></label>
+        <label class="field"><span>Weight <small>kg · optional</small></span><input id="f-weight" type="number" inputmode="decimal" step="any" placeholder="e.g. 79.4"></label>
+      </div>
+
+      <div class="block">
+        <div class="block-head">
+          <h3>Weight training</h3>
+          <span id="strKcal" class="kcal-pill">0 kcal</span>
+        </div>
+        <label class="check"><input id="f-str-on" type="checkbox"> I lifted weights this day</label>
+        <div id="strFields" class="fields" hidden>
+          <label class="field"><span>Minutes</span><input id="f-str-min" type="number" inputmode="numeric" min="0" placeholder="60"></label>
+          <label class="field"><span>Effort</span>
+            <select id="f-str-effort">
+              <option value="easy">Easy (long rests)</option>
+              <option value="moderate" selected>Moderate</option>
+              <option value="hard">Hard (supersets, short rests)</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div class="block">
+        <div class="block-head">
+          <h3>Cardio</h3>
+          <span id="cardioKcal" class="kcal-pill">0 kcal</span>
+        </div>
+        <div id="sessions" class="sessions"></div>
+        <p id="noSessions" class="empty-sessions">No cardio logged for this day.</p>
+        <div><button id="addCardio" class="btn small" type="button">+ Add cardio</button></div>
+      </div>
+    </section>
+
+    <div class="side">
+      <section class="card" aria-labelledby="bdTitle">
+        <div class="row-between">
+          <h2 id="bdTitle">Where the burn comes from</h2>
+        </div>
+        <div id="stack" class="stack" role="img" aria-label="Share of calories burned by source"></div>
+        <ul id="legend" class="legend"></ul>
+      </section>
+
+      <section class="card" aria-labelledby="wkTitle">
+        <h2 id="wkTitle">Last 7 days</h2>
+        <div class="chart-wrap"><svg id="week" class="chart" viewBox="0 0 340 168" role="img" aria-label="Daily deficit for the last seven days"></svg></div>
+        <div class="stats">
+          <div class="stat"><span class="label">Total deficit</span><strong id="wkTotal">—</strong></div>
+          <div class="stat"><span class="label">≈ Fat change</span><strong id="wkFat">—</strong></div>
+          <div class="stat"><span class="label">Typical day</span><strong id="wkTypical">—</strong></div>
+        </div>
+        <p id="wkNote" class="hint"></p>
+      </section>
+
+      <section class="card" aria-labelledby="mTitle">
+        <h2 id="mTitle">Accuracy</h2>
+        <div class="calib">
+          <div class="row-between"><span class="label">Self-calibration</span><span id="calVal" class="chip">Not yet</span></div>
+          <div class="meter-line"><span id="calBar" style="width: 0"></span></div>
+          <p id="calText" class="hint"></p>
+        </div>
+        <details>
+          <summary>How the numbers are worked out</summary>
+          <ul>
+            <li><b>Resting burn</b> uses the Mifflin-St Jeor equation from sex, age, height and weight. If you enter body fat, it switches to Katch-McArdle, which is more accurate for lean or muscular people.</li>
+            <li><b>Daily living</b> adds 10% of resting burn for standing, fidgeting and moving around that steps miss.</li>
+            <li><b>Steps</b> are turned into distance from your height, then priced at 0.5 kcal per kg per km, the net cost of walking.</li>
+            <li><b>Treadmill and outdoor walking or running</b> use the ACSM metabolic equations with your real speed and incline, so 30 minutes at 12% incline counts far more than flat walking.</li>
+            <li><b>Bike and rower</b> use watts when you enter them, otherwise effort-based values from the Compendium of Physical Activities. Other cardio and weight training use the Compendium too.</li>
+            <li>All exercise is counted <b>net</b>: your resting burn for those minutes is subtracted so nothing is counted twice. Treadmill steps your tracker already counted are removed from the step total for the same reason.</li>
+            <li><b>Digesting food</b> costs about 10% of what you eat.</li>
+            <li><b>Self-calibration</b>: after about two weeks of logging food and weighing in, the app compares your real weight trend with what the formulas predicted and corrects your numbers by up to ±20%. The more you log, the more it trusts your data. 1 kg of body fat ≈ 7,700 kcal.</li>
+          </ul>
+        </details>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  // ---------- constants ----------
+  const LS_KEY = "calorie-balance-v1";
+  const KCAL_PER_KG = 7700;
+  const EFFORTS = ["easy", "moderate", "hard"];
+  const STRENGTH_METS = { easy: 3.0, moderate: 3.5, hard: 5.0 };
+  const TYPES = {
+    tm_walk:   { label: "Treadmill walk",   kind: "walk", speed: true, incline: true, counted: true, defSpeed: 5 },
+    tm_run:    { label: "Treadmill run",    kind: "run",  speed: true, incline: true, counted: true, defSpeed: 10 },
+    walk:      { label: "Outdoor walk",     kind: "walk", speed: true, counted: true, defSpeed: 5 },
+    run:       { label: "Outdoor run",      kind: "run",  speed: true, counted: true, defSpeed: 10 },
+    bike:      { label: "Stationary bike",  watts: true, effort: true, mets: [4.5, 6.8, 8.8] },
+    cycle:     { label: "Outdoor cycling",  speed: true, defSpeed: 18 },
+    rower:     { label: "Rowing machine",   watts: true, effort: true, mets: [4.8, 7.0, 8.5] },
+    elliptical:{ label: "Elliptical",       effort: true, mets: [4.5, 5.5, 7.5] },
+    stairs:    { label: "Stair climber",    effort: true, mets: [6.0, 9.0, 11.0] },
+    swim:      { label: "Swimming",         effort: true, mets: [5.8, 8.3, 10.0] },
+    hiit:      { label: "HIIT / circuit",   effort: true, mets: [6.0, 8.0, 10.0] },
+    other:     { label: "Sport / other",    effort: true, mets: [3.5, 5.0, 7.0] },
+  };
+  const EX_PROFILE = { sex: "male", age: 30, height: 178, weight: 80, bodyFat: null, workouts: 3, goal: 0.5, unit: "kmh" };
+  const EX_DAY = {
+    intake: 2100, steps: 9000, weight: null,
+    strength: { on: true, min: 60, effort: "moderate" },
+    cardio: [{ id: "ex", type: "tm_walk", min: 30, speed: 5.5, incline: 10, watts: null, effort: "moderate", counted: true, unit: "kmh" }],
+  };
+
+  // ---------- state ----------
+  let profile = {};
+  let days = {};
+  let cur = todayISO();
+  let form = blankDay();
+  let lastEdit = 0;
+  const cloud = { db: null, uid: null, profRef: null, daysCol: null, ready: false };
+
+  // ---------- helpers ----------
+  const $ = (id) => document.getElementById(id);
+  const num = (v) => { const n = typeof v === "number" ? v : parseFloat(v); return Number.isFinite(n) ? n : null; };
+  const pos = (v) => { const n = num(v); return n !== null && n > 0 ? n : null; };
+  const fmt = (n) => Math.round(n).toLocaleString("en-US");
+  const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  function todayISO() {
+    const d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+  function addDays(iso, n) {
+    const d = new Date(iso + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10);
+  }
+  function diffDays(a, b) { return Math.round((new Date(b + "T00:00:00Z") - new Date(a + "T00:00:00Z")) / 86400000); }
+  function dateLabel(iso, opts) { return new Date(iso + "T00:00:00Z").toLocaleDateString("en-GB", Object.assign({ timeZone: "UTC" }, opts)); }
+  function blankDay() { return { intake: null, steps: null, weight: null, strength: { on: false, min: null, effort: "moderate" }, cardio: [] }; }
+  function normDay(d) {
+    const b = blankDay(); if (!d || typeof d !== "object") return b;
+    b.intake = num(d.intake); b.steps = num(d.steps); b.weight = num(d.weight);
+    if (d.strength && typeof d.strength === "object") {
+      b.strength = { on: !!d.strength.on, min: num(d.strength.min), effort: EFFORTS.includes(d.strength.effort) ? d.strength.effort : "moderate" };
+    }
+    if (Array.isArray(d.cardio)) {
+      b.cardio = d.cardio.filter((s) => s && TYPES[s.type]).map((s) => ({
+        id: String(s.id || uid()).replace(/[^a-z0-9]/gi, "").slice(0, 16) || uid(), type: s.type, min: num(s.min), speed: num(s.speed), incline: num(s.incline),
+        watts: num(s.watts), effort: EFFORTS.includes(s.effort) ? s.effort : "moderate", counted: s.counted !== false, unit: s.unit === "mph" ? "mph" : "kmh",
+      }));
+    }
+    return b;
+  }
+  function isEmptyDay(d) {
+    return !pos(d.intake) && !pos(d.steps) && !pos(d.weight) && !(d.strength && d.strength.on) && !(d.cardio && d.cardio.length);
+  }
+  function uid() { return Math.random().toString(36).slice(2, 10); }
+  function profileComplete(p) { return (p.sex === "male" || p.sex === "female") && pos(p.age) && pos(p.height) && pos(p.weight); }
+  function activeProfile() { return profileComplete(profile) ? Object.assign({}, EX_PROFILE, cleanProfile(profile)) : EX_PROFILE; }
+  function cleanProfile(p) {
+    const o = {};
+    for (const k of ["sex", "age", "height", "weight", "bodyFat", "workouts", "goal", "unit"]) if (p[k] !== undefined && p[k] !== null && p[k] !== "") o[k] = p[k];
+    return o;
+  }
+  function allDays() { const m = Object.assign({}, days); if (!isEmptyDay(form)) m[cur] = form; else delete m[cur]; return m; }
+
+  // ---------- the model ----------
+  function bmrOf(p, w) {
+    const bf = pos(p.bodyFat);
+    if (bf && bf < 60) return 370 + 21.6 * w * (1 - bf / 100);
+    return 10 * w + 6.25 * p.height - 5 * p.age + (p.sex === "female" ? -161 : 5);
+  }
+  function toKmh(v, unit) { return unit === "mph" ? v * 1.609344 : v; }
+
+  function weightOn(iso, map, p) {
+    let best = null, bestDate = "";
+    for (const d in map) { const w = pos(map[d].weight); if (w && d <= iso && d > bestDate) { best = w; bestDate = d; } }
+    return best || p.weight;
+  }
+
+  function sessionKcal(s, ctx) {
+    const t = TYPES[s.type]; const min = pos(s.min);
+    if (!t || !min) return { net: 0, steps: 0 };
+    const rest = ctx.bmr / 1440; // kcal per minute at rest
+    let gross, steps = 0;
+    if (t.kind) {
+      const kmh = toKmh(pos(s.speed) || t.defSpeed, s.unit);
+      const S = kmh * 1000 / 60; // metres per minute
+      const G = t.incline ? clamp(num(s.incline) || 0, 0, 40) / 100 : 0;
+      const vo2 = t.kind === "walk" ? 3.5 + 0.1 * S + 1.8 * S * G : 3.5 + 0.2 * S + 0.9 * S * G; // ACSM, ml/kg/min
+      gross = vo2 * ctx.w * 5 / 1000;
+      if (s.counted) {
+        const stride = t.kind === "walk" ? ctx.stride : Math.max(ctx.stride, S / 165);
+        steps = (S * min) / stride;
+      }
+    } else if (s.type === "bike" && pos(s.watts)) {
+      gross = (1.8 * pos(s.watts) * 6.12 + 7 * ctx.w) * 5 / 1000; // ACSM leg cycling
+    } else if (s.type === "rower" && pos(s.watts)) {
+      gross = (pos(s.watts) / 0.18) * 60 / 4184; // ~18% gross mechanical efficiency
+    } else if (s.type === "cycle") {
+      const kmh = toKmh(pos(s.speed) || t.defSpeed, s.unit);
+      const met = kmh < 16 ? 4 : kmh < 19 ? 6.8 : kmh < 22 ? 8 : kmh < 25.5 ? 10 : 12;
+      gross = met * 0.0175 * ctx.w;
+    } else {
+      const met = t.mets[Math.max(0, EFFORTS.indexOf(s.effort))];
+      gross = met * 0.0175 * ctx.w;
+    }
+    return { net: Math.max(0, (gross - rest) * min), steps };
+  }
+
+  function baseOf(iso, d, p, map) {
+    const w = weightOn(iso, map, p);
+    const bmr = bmrOf(p, w);
+    const stride = (p.height / 100) * (p.sex === "female" ? 0.413 : 0.415);
+    const ctx = { w, bmr, stride };
+    const living = 0.1 * bmr;
+    const sessions = (d.cardio || []).map((s) => Object.assign({ id: s.id }, sessionKcal(s, ctx)));
+    const cardio = sessions.reduce((a, s) => a + s.net, 0);
+    const cardioSteps = sessions.reduce((a, s) => a + s.steps, 0);
+    const stepsNeat = Math.max(0, (pos(d.steps) || 0) - cardioSteps) * (stride / 1000) * 0.5 * w;
+    const st = d.strength || {};
+    const strength = st.on && pos(st.min) ? Math.max(0, STRENGTH_METS[st.effort || "moderate"] * 0.0175 * w - bmr / 1440) * pos(st.min) : 0;
+    return { w, bmr, living, stepsNeat, cardio, strength, sessions, X: bmr + living + stepsNeat + cardio + strength };
+  }
+
+  function computeDay(iso, d, p, map, f) {
+    const b = baseOf(iso, d, p, map);
+    const intake = pos(d.intake);
+    const maint = (f * b.X) / (1 - 0.1 * f);
+    const tef = 0.1 * (intake || maint);
+    const burned = f * (b.X + tef);
+    const goalKcal = (num(p.goal) || 0) * KCAL_PER_KG / 7;
+    const target = (f * b.X - goalKcal) / (1 - 0.1 * f);
+    return Object.assign(b, { intake, maint, tef, burned, adj: burned - (b.X + tef), deficit: intake ? burned - intake : null, target, goalKcal });
+  }
+
+  // Compare the real weight trend with predicted burn over the last 4 weeks.
+  function calibrate(endIso, p, map) {
+    const start = addDays(endIso, -27);
+    const logged = Object.keys(map).filter((d) => d >= start && d <= endIso && pos(map[d].intake)).sort();
+    const wStart = addDays(endIso, -34);
+    const weighins = Object.keys(map).filter((d) => d >= wStart && d <= endIso && pos(map[d].weight)).sort();
+    const out = { f: 1, conf: 0, logged: logged.length, weighins: weighins.length, raw: null };
+    if (logged.length < 10 || weighins.length < 4) return out;
+    const span = diffDays(weighins[0], weighins[weighins.length - 1]);
+    if (span < 10) return out;
+    const xs = weighins.map((d) => diffDays(weighins[0], d)), ys = weighins.map((d) => pos(map[d].weight));
+    const mx = xs.reduce((a, b) => a + b, 0) / xs.length, my = ys.reduce((a, b) => a + b, 0) / ys.length;
+    let sxy = 0, sxx = 0;
+    for (let i = 0; i < xs.length; i++) { sxy += (xs[i] - mx) * (ys[i] - my); sxx += (xs[i] - mx) ** 2; }
+    const slope = sxx ? sxy / sxx : 0; // kg per day
+    const avgIntake = logged.reduce((a, d) => a + pos(map[d].intake), 0) / logged.length;
+    const avgModel = logged.reduce((a, d) => a + computeDay(d, map[d], p, map, 1).burned, 0) / logged.length;
+    const observed = avgIntake - slope * KCAL_PER_KG;
+    const raw = clamp(observed / avgModel, 0.8, 1.2);
+    const conf = clamp((logged.length - 7) / 21, 0, 1) * clamp(span / 21, 0, 1);
+    return Object.assign(out, { f: 1 + conf * (raw - 1), conf, raw, slope, observed, avgModel });
+  }
+
+  // ---------- storage ----------
+  function loadLocal() {
+    try {
+      const s = JSON.parse(localStorage.getItem(LS_KEY) || "null");
+      if (s && typeof s === "object") {
+        profile = s.profile && typeof s.profile === "object" ? s.profile : {};
+        days = {};
+        if (s.days && typeof s.days === "object") for (const k in s.days) if (/^\d{4}-\d{2}-\d{2}$/.test(k)) days[k] = normDay(s.days[k]);
+      }
+    } catch (e) { /* storage unavailable */ }
+  }
+  function saveLocal() { try { localStorage.setItem(LS_KEY, JSON.stringify({ profile, days })); } catch (e) { /* ignore */ } }
+
+  const chains = {};
+  function enqueue(key, fn) {
+    chains[key] = (chains[key] || Promise.resolve()).then(fn).then(
+      () => { if (cloud.ready) setSync("ok", "Saved to your account"); },
+      (e) => { setSync("warn", e && e.code === "quota_exceeded" ? "Storage full: older days could not be saved" : "Couldn't save. Your changes are kept on this device"); }
+    );
+  }
+  function pushProfile() {
+    saveLocal();
+    if (!cloud.profRef) return;
+    setSync("busy", "Saving");
+    const body = cleanProfile(profile);
+    enqueue("profile", () => cloud.profRef.set(body));
+  }
+  function pushDay(iso, d) {
+    if (isEmptyDay(d)) delete days[iso]; else days[iso] = clone(d);
+    saveLocal();
+    if (!cloud.daysCol) return;
+    setSync("busy", "Saving");
+    const ref = cloud.daysCol.doc(iso);
+    const body = days[iso] ? clone(days[iso]) : null;
+    enqueue("day:" + iso, () => (body ? ref.set(body) : ref.delete()));
+  }
+
+  let saveTimer = null, saveFor = null;
+  function scheduleSave() {
+    lastEdit = Date.now();
+    saveFor = cur;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(flushSave, 700);
+  }
+  function flushSave() {
+    clearTimeout(saveTimer); saveTimer = null;
+    if (saveFor) { pushDay(saveFor, form); saveFor = null; }
+  }
+  let profTimer = null;
+  function scheduleProfileSave() { lastEdit = Date.now(); clearTimeout(profTimer); profTimer = setTimeout(pushProfile, 700); }
+
+  function setSync(state, text) { const el = $("sync"); el.dataset.state = state; el.textContent = text; }
+
+  async function connect() {
+    if (!window.claude || typeof window.claude.use !== "function") { setSync("warn", "Saved on this device only"); return; }
+    let db = null, user = null;
+    try { [db, user] = await Promise.all([window.claude.use("db"), window.claude.use("user")]); } catch (e) { /* fall through */ }
+    const id = user ? await user.id().catch(() => null) : null;
+    if (!db || !id) { setSync("warn", "Saved on this device only"); return; }
+    cloud.db = db; cloud.uid = id;
+    cloud.profRef = db.doc("data/users/" + id + "/profile");
+    cloud.daysCol = cloud.profRef.collection("days");
+    setSync("busy", "Syncing");
+
+    let gotProfile = false, gotDays = false, migrated = false, gotProfileOnce = false;
+    const timer = setTimeout(() => { if (!cloud.ready) setSync("warn", "Can't reach your saved data yet. Showing this device's copy"); }, 10000);
+    const localSnapshot = { profile: clone(profile), days: clone(days) };
+
+    function maybeReady(profExists, dayCount) {
+      if (!gotProfile || !gotDays || cloud.ready) return;
+      cloud.ready = true; clearTimeout(timer);
+      setSync("ok", "Saved to your account");
+      // First time on this account: carry over anything typed before sync connected.
+      if (!migrated && !profExists && dayCount === 0) {
+        migrated = true;
+        if (profileComplete(localSnapshot.profile)) enqueue("profile", () => cloud.profRef.set(cleanProfile(localSnapshot.profile)));
+        for (const k in localSnapshot.days) { const body = localSnapshot.days[k]; enqueue("day:" + k, () => cloud.daysCol.doc(k).set(body)); }
+      }
+    }
+    let profExists = false, dayCount = 0;
+
+    cloud.profRef.onSnapshot((snap) => {
+      if (!snap.metadata.fromCache) { gotProfile = true; profExists = snap.exists; }
+      if (snap.exists && !snap.metadata.hasPendingWrites) {
+        profile = Object.assign({}, snap.data());
+        saveLocal();
+        if (!editingRecently("profileCard")) renderProfileForm();
+        if (profileComplete(profile) && !gotProfileOnce) $("profileCard").hidden = true;
+        gotProfileOnce = true;
+        recompute();
+      }
+      maybeReady(profExists, dayCount);
+    }, () => setSync("warn", "Sync stopped. Changes are kept on this device"));
+
+    cloud.daysCol.onSnapshot((snap) => {
+      if (!snap.metadata.fromCache) { gotDays = true; dayCount = snap.size; }
+      if (!snap.metadata.hasPendingWrites && (snap.size > 0 || !snap.metadata.fromCache)) {
+        const next = {};
+        snap.docs.forEach((doc) => { if (/^\d{4}-\d{2}-\d{2}$/.test(doc.id)) next[doc.id] = normDay(doc.data()); });
+        if (snap.size > 0 || cloud.ready) {
+          // Keep unsaved edits to the open day.
+          if (saveFor) { if (isEmptyDay(form)) delete next[cur]; else next[cur] = clone(form); }
+          days = next; saveLocal();
+          if (!saveFor && !editingRecently("logCard")) loadForm();
+          recompute();
+        }
+      }
+      maybeReady(profExists, dayCount);
+    }, () => setSync("warn", "Sync stopped. Changes are kept on this device"));
+  }
+  function editingRecently() { return Date.now() - lastEdit < 2500; }
+
+  // ---------- profile form ----------
+  function renderProfileForm() {
+    $("p-sex-male").checked = profile.sex === "male";
+    $("p-sex-female").checked = profile.sex === "female";
+    setVal("p-age", profile.age); setVal("p-height", profile.height); setVal("p-weight", profile.weight);
+    setVal("p-bf", profile.bodyFat); setVal("p-workouts", profile.workouts);
+    $("p-goal").value = String(profile.goal !== undefined && profile.goal !== null ? profile.goal : 0.5);
+    $("p-unit").value = profile.unit === "mph" ? "mph" : "kmh";
+    updateProfileMsg();
+  }
+  function setVal(id, v) { const el = $(id); const s = v === null || v === undefined ? "" : String(v); if (el.value !== s) el.value = s; }
+  function readProfileForm() {
+    profile = Object.assign({}, profile, {
+      sex: $("p-sex-male").checked ? "male" : $("p-sex-female").checked ? "female" : profile.sex || null,
+      age: num($("p-age").value), height: num($("p-height").value), weight: num($("p-weight").value),
+      bodyFat: num($("p-bf").value), workouts: num($("p-workouts").value),
+      goal: num($("p-goal").value) ?? 0.5, unit: $("p-unit").value,
+    });
+  }
+  function updateProfileMsg() {
+    const missing = [];
+    if (profile.sex !== "male" && profile.sex !== "female") missing.push("sex");
+    if (!pos(profile.age)) missing.push("age"); if (!pos(profile.height)) missing.push("height"); if (!pos(profile.weight)) missing.push("weight");
+    $("profileMsg").textContent = missing.length ? "Still needed: " + missing.join(", ") + "." : "All set. Your numbers below are personal now.";
+  }
+  function onProfileInput() { readProfileForm(); updateProfileMsg(); scheduleProfileSave(); recompute(); }
+
+  // ---------- day form ----------
+  function loadForm() {
+    form = normDay(days[cur] ? clone(days[cur]) : blankDay());
+    setVal("f-intake", form.intake); setVal("f-steps", form.steps); setVal("f-weight", form.weight);
+    $("f-str-on").checked = !!form.strength.on;
+    setVal("f-str-min", form.strength.min); $("f-str-effort").value = form.strength.effort || "moderate";
+    $("strFields").hidden = !form.strength.on;
+    renderSessions();
+  }
+  function onDayInput(e) {
+    form.intake = num($("f-intake").value); form.steps = num($("f-steps").value); form.weight = num($("f-weight").value);
+    form.strength = { on: $("f-str-on").checked, min: num($("f-str-min").value), effort: $("f-str-effort").value };
+    $("strFields").hidden = !form.strength.on;
+    if (form.strength.on && !form.strength.min && e && e.target && e.target.id === "f-str-on") { form.strength.min = 60; setVal("f-str-min", 60); }
+    // A weigh-in on your most recent day also becomes your current weight.
+    const w = pos(form.weight);
+    if (w) {
+      const later = Object.keys(days).some((d) => d > cur && pos(days[d].weight));
+      if (!later && profile.weight !== w) { profile.weight = w; setVal("p-weight", w); scheduleProfileSave(); }
+    }
+    scheduleSave(); recompute();
+  }
+
+  function sessionHTML(s) {
+    const t = TYPES[s.type]; const p = activeProfile();
+    const unit = s.unit === "mph" ? "mph" : "km/h";
+    const opts = Object.keys(TYPES).map((k) => `<option value="${k}"${k === s.type ? " selected" : ""}>${TYPES[k].label}</option>`).join("");
+    const v = (x) => (x === null || x === undefined ? "" : String(x));
+    let f = `<label class="field"><span>Minutes</span><input id="c-${s.id}-min" data-k="min" type="number" inputmode="decimal" step="any" min="0" placeholder="30" value="${v(s.min)}"></label>`;
+    if (t.speed) f += `<label class="field"><span>Speed <small>${unit}</small></span><input id="c-${s.id}-speed" data-k="speed" type="number" inputmode="decimal" step="any" min="0" placeholder="${s.unit === "mph" ? (t.defSpeed / 1.609).toFixed(1) : t.defSpeed}" value="${v(s.speed)}"></label>`;
+    if (t.incline) f += `<label class="field"><span>Incline <small>%</small></span><input id="c-${s.id}-incline" data-k="incline" type="number" inputmode="decimal" step="any" min="0" max="40" placeholder="0" value="${v(s.incline)}"></label>`;
+    if (t.watts) f += `<label class="field"><span>Avg watts <small>optional</small></span><input id="c-${s.id}-watts" data-k="watts" type="number" inputmode="numeric" min="0" placeholder="—" value="${v(s.watts)}"></label>`;
+    if (t.effort) f += `<label class="field"><span>Effort${t.watts ? " <small>if no watts</small>" : ""}</span><select id="c-${s.id}-effort" data-k="effort">${EFFORTS.map((e) => `<option value="${e}"${e === s.effort ? " selected" : ""}>${e[0].toUpperCase() + e.slice(1)}</option>`).join("")}</select></label>`;
+    const counted = t.counted ? `<label class="check"><input id="c-${s.id}-counted" data-k="counted" type="checkbox"${s.counted ? " checked" : ""}> These steps are in my step count</label>` : "<span></span>";
+    void p;
+    return `<div class="session-top"><select id="c-${s.id}-type" data-k="type" aria-label="Cardio type">${opts}</select><button class="remove" type="button" data-remove="${s.id}" aria-label="Remove this cardio">×</button></div>
+      <div class="fields">${f}</div>
+      <div class="session-foot">${counted}<span><span id="c-${s.id}-kcal" class="session-kcal">0</span> <span class="hint">kcal</span></span></div>`;
+  }
+  function renderSessions() {
+    const box = $("sessions"); box.textContent = "";
+    for (const s of form.cardio) {
+      const el = document.createElement("div"); el.className = "session"; el.dataset.id = s.id;
+      el.innerHTML = sessionHTML(s); box.appendChild(el);
+    }
+    $("noSessions").hidden = form.cardio.length > 0;
+  }
+  function onSessionEvent(e) {
+    const t = e.target; const row = t.closest(".session"); if (!row) return;
+    const s = form.cardio.find((x) => x.id === row.dataset.id); if (!s) return;
+    const k = t.dataset.k; if (!k) return;
+    if (k === "type") {
+      s.type = t.value;
+      if (!TYPES[s.type].incline) s.incline = null;
+      row.innerHTML = sessionHTML(s);
+      const sel = $("c-" + s.id + "-type"); if (sel) sel.focus();
+    } else if (k === "effort") s.effort = t.value;
+    else if (k === "counted") s.counted = t.checked;
+    else s[k] = num(t.value);
+    scheduleSave(); recompute();
+  }
+
+  // ---------- render results ----------
+  function recompute() {
+    const p = activeProfile();
+    const example = !profileComplete(profile);
+    const map = allDays();
+    const useDay = example && isEmptyDay(form) ? EX_DAY : form;
+    if (example && isEmptyDay(form)) map[cur] = EX_DAY;
+    const cal = example ? { f: 1, conf: 0, logged: 0, weighins: 0 } : calibrate(cur, p, map);
+    const r = computeDay(cur, useDay, p, map, cal.f);
+
+    $("exampleChip").hidden = !example;
+    const isToday = cur === todayISO();
+    $("sumTitle").textContent = isToday ? "Today" : dateLabel(cur, { weekday: "long", day: "numeric", month: "short" });
+
+    $("mMaint").textContent = fmt(r.maint);
+    $("mEaten").textContent = r.intake ? fmt(r.intake) : "—";
+    const defFig = $("defFig"); defFig.classList.remove("good", "warn");
+    if (r.deficit === null) {
+      $("mDefLabel").textContent = "Deficit"; $("mDef").textContent = "—"; $("mDefUnit").textContent = "log food to see it";
+    } else if (r.deficit >= 0) {
+      $("mDefLabel").textContent = "Deficit"; $("mDef").textContent = fmt(r.deficit); $("mDefUnit").textContent = "kcal below what you burned"; defFig.classList.add("good");
+    } else {
+      $("mDefLabel").textContent = "Surplus"; $("mDef").textContent = "+" + fmt(-r.deficit); $("mDefUnit").textContent = "kcal above what you burned"; defFig.classList.add("warn");
+    }
+    const top = Math.max(r.burned, r.intake || 0, 1);
+    $("barBurn").style.width = (r.burned / top * 100).toFixed(1) + "%"; $("vBurn").textContent = fmt(r.burned);
+    $("barEat").style.width = ((r.intake || 0) / top * 100).toFixed(1) + "%"; $("vEat").textContent = r.intake ? fmt(r.intake) : "—";
+
+    const tl = $("targetLine"); tl.textContent = "";
+    const goal = num(p.goal) || 0;
+    const goalText = goal > 0 ? `to lose ${goal} kg a week` : goal < 0 ? `to gain ${-goal} kg a week` : "to hold your weight";
+    tl.append("Eat about ");
+    const st = document.createElement("strong"); st.textContent = fmt(r.target) + " kcal"; tl.append(st);
+    tl.append(` on a day like this ${goalText}.`);
+    if (r.intake && goal !== 0) {
+      const left = r.target - r.intake;
+      tl.append(left >= 0 ? ` ${fmt(left)} kcal left.` : ` ${fmt(-left)} kcal over.`);
+    }
+    if (goal > 0 && r.target < r.bmr) {
+      const w = document.createElement("span"); w.className = "note-warn";
+      w.textContent = " That is below your resting burn. A slower goal is easier to keep up."; tl.append(w);
+    }
+
+    // Day-level pills
+    $("strKcal").textContent = fmt(r.strength) + " kcal";
+    $("cardioKcal").textContent = fmt(r.cardio) + " kcal";
+    if (useDay === form) for (const s of r.sessions) { const el = $("c-" + s.id + "-kcal"); if (el) el.textContent = fmt(s.net); }
+
+    renderBreakdown(r, cal);
+    renderWeek(p, map, cal, example);
+    renderCalibration(cal, example);
+  }
+
+  function renderBreakdown(r, cal) {
+    const parts = [
+      { k: "Resting metabolism", v: r.bmr, c: "--c-bmr", sub: pos(activeProfile().bodyFat) ? "Katch-McArdle" : "Mifflin-St Jeor" },
+      { k: "Daily living", v: r.living, c: "--c-living" },
+      { k: "Steps", v: r.stepsNeat, c: "--c-steps" },
+      { k: "Cardio", v: r.cardio, c: "--c-cardio" },
+      { k: "Weight training", v: r.strength, c: "--c-weights" },
+      { k: "Digesting food", v: r.tef, c: "--c-tef" },
+    ];
+    if (Math.abs(r.adj) >= 1) parts.push({ k: "Calibration from your weight trend", v: r.adj, c: "--c-adj" });
+    const total = r.burned;
+    const stack = $("stack"); stack.textContent = "";
+    const posSum = parts.reduce((a, p) => a + Math.max(0, p.v), 0);
+    for (const p of parts) {
+      if (p.v <= 0) continue;
+      const s = document.createElement("span"); s.style.width = (p.v / posSum * 100).toFixed(2) + "%"; s.style.background = `var(${p.c})`; s.title = p.k;
+      stack.appendChild(s);
+    }
+    const ul = $("legend"); ul.textContent = "";
+    for (const p of parts) {
+      const li = document.createElement("li");
+      const sw = document.createElement("span"); sw.className = "sw"; sw.style.background = `var(${p.c})`;
+      const name = document.createElement("span"); name.textContent = p.k;
+      if (p.sub) { const sub = document.createElement("span"); sub.className = "sub"; sub.textContent = " · " + p.sub; name.appendChild(sub); }
+      const v = document.createElement("span"); v.className = "v"; v.textContent = (p.v < 0 ? "−" : "") + fmt(Math.abs(p.v));
+      li.append(sw, name, v); ul.appendChild(li);
+    }
+    const li = document.createElement("li"); li.className = "total";
+    const blank = document.createElement("span");
+    const n = document.createElement("span"); n.textContent = "Total burned";
+    const v = document.createElement("span"); v.className = "v"; v.textContent = fmt(total) + " kcal";
+    li.append(blank, n, v); ul.appendChild(li);
+    void cal;
+  }
+
+  function renderWeek(p, map, cal, example) {
+    const svg = $("week"); const NS = "http://www.w3.org/2000/svg";
+    svg.textContent = "";
+    const list = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = addDays(cur, -i);
+      const day = map[d];
+      const r = day && pos(day.intake) ? computeDay(d, day, p, map, cal.f) : null;
+      list.push({ d, r });
+    }
+    const vals = list.filter((x) => x.r).map((x) => Math.abs(x.r.deficit));
+    const scale = Math.max(500, ...vals);
+    const zeroY = 82, half = 52, W = 340, colW = W / 7;
+    const mk = (tag, attrs, text) => { const el = document.createElementNS(NS, tag); for (const k in attrs) el.setAttribute(k, attrs[k]); if (text !== undefined) el.textContent = text; svg.appendChild(el); return el; };
+    list.forEach((x, i) => {
+      const cx = colW * i + colW / 2;
+      if (x.d === cur) mk("rect", { x: colW * i + 2, y: 6, width: colW - 4, height: 156, rx: 8, class: "sel" });
+      if (x.r) {
+        const v = x.r.deficit; const h = Math.max(2, Math.abs(v) / scale * half);
+        const y = v >= 0 ? zeroY - h : zeroY;
+        mk("rect", { x: cx - 13, y, width: 26, height: h, rx: 4, class: v >= 0 ? "b-good" : "b-warn" });
+        const ty = v >= 0 ? y - 5 : y + h + 12;
+        mk("text", { x: cx, y: ty, "text-anchor": "middle", class: "val" }, (v >= 0 ? "" : "+") + fmt(Math.abs(v)));
+      } else {
+        mk("circle", { cx, cy: zeroY, r: 2.5, class: "b-none" });
+      }
+      mk("text", { x: cx, y: 155, "text-anchor": "middle", class: x.d === cur ? "day-sel" : "" }, dateLabel(x.d, { weekday: "short" }).slice(0, 3));
+    });
+    mk("line", { x1: 0, x2: W, y1: zeroY, y2: zeroY, class: "zero" });
+
+    const logged = list.filter((x) => x.r);
+    const total = logged.reduce((a, x) => a + x.r.deficit, 0);
+    $("wkTotal").textContent = logged.length ? (total >= 0 ? "" : "+") + fmt(Math.abs(total)) + " kcal" : "—";
+    $("wkFat").textContent = logged.length ? (total >= 0 ? "−" : "+") + (Math.abs(total) / KCAL_PER_KG).toFixed(2) + " kg" : "—";
+
+    // Typical day: your average steps plus your weekly workouts spread across the week.
+    const recent = []; for (let i = 0; i < 7; i++) { const d = map[addDays(cur, -i)]; if (d && pos(d.steps)) recent.push(pos(d.steps)); }
+    const avgSteps = recent.length ? recent.reduce((a, b) => a + b, 0) / recent.length : 7000;
+    const b = baseOf(cur, { steps: avgSteps, cardio: [], strength: { on: false } }, p, map);
+    const sess = Math.max(0, STRENGTH_METS.moderate * 0.0175 * b.w - b.bmr / 1440) * 60;
+    const X = b.X + (num(p.workouts) || 0) * sess / 7;
+    $("wkTypical").textContent = fmt(cal.f * X / (1 - 0.1 * cal.f)) + " kcal";
+    $("wkNote").textContent = (example ? "Example data. " : "") +
+      `Typical day uses ${recent.length ? "your average of " + fmt(avgSteps) : "7,000"} steps and ${num(p.workouts) || 0} workouts a week. ` +
+      (logged.length < 7 ? `${7 - logged.length} of these days have no food logged.` : "Every day this week is logged.");
+  }
+
+  function renderCalibration(cal, example) {
+    const chip = $("calVal"), text = $("calText");
+    $("calBar").style.width = (cal.conf * 100).toFixed(0) + "%";
+    if (example) { chip.textContent = "Not yet"; text.textContent = "Add your details to start."; return; }
+    if (cal.conf > 0) {
+      const pct = (cal.f - 1) * 100;
+      chip.textContent = (pct >= 0 ? "+" : "−") + Math.abs(pct).toFixed(1) + "%";
+      text.textContent = `Your weight trend over ${cal.logged} logged days suggests you burn ${Math.abs((cal.raw - 1) * 100).toFixed(0)}% ${cal.raw >= 1 ? "more" : "less"} than the formulas predict. ` +
+        `The app applies ${Math.round(cal.conf * 100)}% of that correction for now and trusts it more as you keep logging.`;
+    } else {
+      chip.textContent = "Not yet";
+      const needDays = Math.max(0, 10 - cal.logged), needW = Math.max(0, 4 - cal.weighins);
+      const bits = [];
+      if (needDays) bits.push(`${needDays} more day${needDays === 1 ? "" : "s"} with food logged`);
+      if (needW) bits.push(`${needW} more weigh-in${needW === 1 ? "" : "s"}`);
+      text.textContent = bits.length
+        ? `The formulas are a strong start. To tune them to your body, the app needs ${bits.join(" and ")} within four weeks.`
+        : "Weigh in across at least 10 days so the app can read your trend.";
+    }
+  }
+
+  // ---------- navigation ----------
+  function setDate(iso) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return;
+    if (saveTimer) flushSave();
+    cur = iso;
+    $("date").value = iso;
+    $("dateLabel").textContent = iso === todayISO() ? "Today · " + dateLabel(iso, { day: "numeric", month: "long" }) : dateLabel(iso, { weekday: "long", day: "numeric", month: "long" });
+    $("nextDay").disabled = iso >= todayISO();
+    loadForm(); recompute();
+  }
+
+  // ---------- wire up ----------
+  function init() {
+    loadLocal();
+    renderProfileForm();
+    $("profileCard").hidden = profileComplete(profile);
+    setDate(todayISO());
+
+    $("profileCard").addEventListener("input", onProfileInput);
+    $("profileCard").addEventListener("change", onProfileInput);
+    $("profileToggle").addEventListener("click", () => { const c = $("profileCard"); c.hidden = !c.hidden; if (!c.hidden) $("p-age").focus(); });
+    $("profileDone").addEventListener("click", () => { clearTimeout(profTimer); pushProfile(); $("profileCard").hidden = true; });
+
+    for (const id of ["f-intake", "f-steps", "f-weight", "f-str-on", "f-str-min", "f-str-effort"]) {
+      $(id).addEventListener("input", onDayInput); $(id).addEventListener("change", onDayInput);
+    }
+    $("sessions").addEventListener("input", onSessionEvent);
+    $("sessions").addEventListener("change", (e) => { if (e.target.dataset.k === "type" || e.target.type === "checkbox" || e.target.tagName === "SELECT") onSessionEvent(e); });
+    $("sessions").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-remove]"); if (!b) return;
+      form.cardio = form.cardio.filter((s) => s.id !== b.dataset.remove);
+      renderSessions(); scheduleSave(); recompute();
+    });
+    $("addCardio").addEventListener("click", () => {
+      const s = { id: uid(), type: "tm_walk", min: null, speed: null, incline: null, watts: null, effort: "moderate", counted: true, unit: activeProfile().unit === "mph" ? "mph" : "kmh" };
+      form.cardio.push(s); renderSessions(); recompute();
+      const m = $("c-" + s.id + "-type"); if (m) m.focus();
+    });
+    $("prevDay").addEventListener("click", () => setDate(addDays(cur, -1)));
+    $("nextDay").addEventListener("click", () => setDate(addDays(cur, 1)));
+    $("todayBtn").addEventListener("click", () => setDate(todayISO()));
+    $("date").addEventListener("change", (e) => setDate(e.target.value));
+    window.addEventListener("pagehide", () => { if (saveTimer) flushSave(); });
+    document.addEventListener("visibilitychange", () => { if (document.hidden && saveTimer) flushSave(); });
+
+    connect();
+  }
+  init();
+})();
+</script>
